@@ -298,16 +298,47 @@ const MENU = [
   {name:"Kids Grilled Cheese", price:7.99, opts:[sidePick(1)]},
   {name:"Kids Mac & Cheese", price:7.99, opts:[sidePick(1)]}
 ]},
-{ sec:"Beverages", note:"Drinks are added to your check at the table.", items:
+{ sec:"Beverages", drinks:true, note:"Drinks are added to your check at the table.", items:
   ["Pepsi","Diet Pepsi","Mountain Dew","Dr. Pepper","Root Beer","Starry","Orange Sunkist","Tropicana Lemonade","Sweet Tea","Unsweet Tea","Coffee","Hot Tea"]
   .map(n=>({name:n, price:null}))
-}
+},
+{ sec:"Beer, Wine & Cocktails", drinks:true, note:"21+ only — please have your ID ready for your server. Priced at the table.", items:[
+  {name:"Bud Light", price:null},
+  {name:"Budweiser", price:null},
+  {name:"Michelob Ultra", price:null},
+  {name:"Miller Lite", price:null},
+  {name:"Coors Light", price:null},
+  {name:"Yuengling", price:null},
+  {name:"Corona", price:null, opts:[radio("Style",["Extra","Light"])]},
+  {name:"Modelo Especial", price:null},
+  {name:"Blue Moon", price:null},
+  {name:"White Claw", price:null, desc:"Ask your server which flavors are in today."},
+  {name:"House Wine — White", price:null, opts:[radio("Pick your white",["Chardonnay","Pinot Grigio","Moscato","White Zinfandel"])]},
+  {name:"House Wine — Red", price:null, opts:[radio("Pick your red",["Cabernet","Merlot"])]},
+  {name:"Margarita", price:null, opts:[radio("How do you want it?",["On the Rocks","Frozen"]),{label:"Extras", type:"check", min:0, choices:[{n:"Salt rim"},{n:"Make it a double"}]}]},
+  {name:"Long Island Iced Tea", price:null},
+  {name:"Rum & Coke", price:null},
+  {name:"Jack & Coke", price:null},
+  {name:"Vodka Cranberry", price:null},
+  {name:"Bourbon & Ginger", price:null},
+  {name:"Tequila Sunrise", price:null},
+  {name:"Whiskey Sour", price:null}
+]}
 ];
 
 /* ================= STATE ================= */
-let cart = [];        // {uid, name, qty, unit, sels:[], note}
+let cart = [];        // {uid, name, qty, unit, sels:[], note, drink}
 let uidSeq = 1;
 let currentItem = null;
+let ordersSent = 0;       // how many orders this table has sent this visit
+let lastDrinks = [];      // drink lines from the most recent order (for one-tap refills)
+try{
+  const saved = JSON.parse(sessionStorage.getItem("cg_state")||"null");
+  if(saved){ ordersSent = saved.ordersSent||0; lastDrinks = saved.lastDrinks||[]; }
+}catch(e){}
+function saveState(){
+  try{ sessionStorage.setItem("cg_state", JSON.stringify({ordersSent:ordersSent, lastDrinks:lastDrinks})); }catch(e){}
+}
 
 /* table number from QR url (?table=7) */
 function getTable(){
@@ -345,6 +376,7 @@ function renderMenu(){
     if(sec.note){ const p=document.createElement("p"); p.className="secnote"; p.textContent=sec.note; main.appendChild(p); }
     sec.items.forEach((it,ii)=>{
       it._id = si+"-"+ii;
+      it._drink = !!sec.drinks;
       const inCart = cart.filter(c=>c.itemId===it._id).reduce((a,c)=>a+c.qty,0);
       const card=document.createElement("div"); card.className="item";
       card.innerHTML =
@@ -422,7 +454,7 @@ function addToCart(){
   const q=parseInt(document.getElementById("itemSheetBody").dataset.qty)||1;
   const note=(document.getElementById("itemNote").value||"").trim().slice(0,200);
   cart.push({uid:uidSeq++, itemId:currentItem._id, name:currentItem.name,
-    qty:q, unit:currentItem.price==null?null:r.unit, sels:r.sels, note:note});
+    qty:q, unit:currentItem.price==null?null:r.unit, sels:r.sels, note:note, drink:!!currentItem._drink});
   closeSheets(); renderMenu(); renderCartBar();
 }
 
@@ -434,14 +466,23 @@ function cartTotals(){
 }
 function renderCartBar(){
   const tt=cartTotals();
-  document.getElementById("cartbar").style.display = tt.n? "block":"none";
-  document.getElementById("cbCount").textContent=tt.n;
-  document.getElementById("cbTotal").textContent=money(tt.t);
+  const bar=document.getElementById("cartbar");
+  if(tt.n){
+    bar.style.display="block";
+    bar.innerHTML='<button onclick="openCart()"><span><span class="count" id="cbCount">'+tt.n+'</span> '
+      +(ordersSent>0?'View add-on':'View order')+'</span><span id="cbTotal">'+money(tt.t)+'</span></button>';
+  }else if(ordersSent>0 && lastDrinks.length){
+    bar.style.display="block";
+    bar.innerHTML='<button onclick="anotherRound()"><span>🍹 Another round of drinks?</span><span style="font-size:13px;opacity:.85;">1 tap</span></button>';
+  }else{
+    bar.style.display="none";
+  }
 }
 function openCart(){
   const body=document.getElementById("cartSheetBody");
   if(!cart.length){ body.innerHTML='<div class="empty">Your order is empty — tap any menu item to get started.</div>'; openSheet("cartSheet"); return; }
-  let h='<h3>Your order'+(tableNum? " — Table "+esc(tableNum):"")+'</h3>';
+  let h='<h3>'+(ordersSent>0?'Add to your order':'Your order')+(tableNum? " — Table "+esc(tableNum):"")+'</h3>';
+  if(ordersSent>0) h+='<p class="sdesc">Round '+(ordersSent+1)+' — this goes to your server as an add-on to your ticket.</p>';
   cart.forEach(c=>{
     h+='<div class="cline"><div class="cinfo"><div class="cname">'+esc(c.name)+'</div>';
     if(c.sels.length) h+='<div class="csel">'+c.sels.map(esc).join("<br>")+'</div>';
@@ -454,7 +495,7 @@ function openCart(){
   h+='<div class="finenote">Tax added at the register. Drinks priced at the table.<br>You\'ll pay your server as usual — nothing is charged here.</div>';
   h+='<label class="flabel">Your first name (so your server knows who ordered)</label>'
     +'<input type="text" id="custName" maxlength="40" placeholder="e.g. Sarah">';
-  h+='<button class="primary" onclick="sendOrder()" id="sendBtn">Send order to my server</button>';
+  h+='<button class="primary" onclick="sendOrder()" id="sendBtn">'+(ordersSent>0?'Send add-on to my server':'Send order to my server')+'</button>';
   h+='<div class="warn" id="cartWarn"></div>';
   body.innerHTML=h;
   openSheet("cartSheet");
@@ -470,7 +511,12 @@ function chgQty(uid,d){
 function buildOrderText(name){
   const tt=cartTotals();
   const lines=[];
-  lines.push("NEW TABLE ORDER — "+CONFIG.restaurantName);
+  if(ordersSent>0){
+    lines.push("ADD-ON ORDER (round "+(ordersSent+1)+") — "+CONFIG.restaurantName);
+    lines.push(">>> This table already ordered — ADD this to their ticket <<<");
+  }else{
+    lines.push("NEW TABLE ORDER — "+CONFIG.restaurantName);
+  }
   lines.push("TABLE: "+(tableNum||"(not given)"));
   lines.push("Name: "+(name||"(not given)"));
   lines.push("Time: "+new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}));
@@ -481,7 +527,8 @@ function buildOrderText(name){
     if(c.note) lines.push("     - NOTE: "+c.note);
   });
   lines.push("--------------------------------");
-  lines.push("FOOD TOTAL: "+money(tt.t)+"  (plus tax & drinks)");
+  if(tt.t>0) lines.push("FOOD TOTAL: "+money(tt.t)+"  (plus tax & drinks)");
+  else lines.push("DRINKS ONLY — priced at the table");
   return lines.join("\n");
 }
 async function sendOrder(){
@@ -496,7 +543,7 @@ async function sendOrder(){
       method:"POST",
       headers:{"Content-Type":"application/json","Accept":"application/json"},
       body:JSON.stringify({
-        _subject:"NEW ORDER - Table "+tableNum+" - "+CONFIG.restaurantName,
+        _subject:(ordersSent>0?"ADD-ON":"NEW ORDER")+" - Table "+tableNum+" - "+CONFIG.restaurantName,
         _template:"box",
         _captcha:"false",
         name:name||"Guest",
@@ -507,15 +554,42 @@ async function sendOrder(){
     if(!res.ok) throw new Error("HTTP "+res.status);
     const sent=[...cart];
     cart=[]; renderMenu(); renderCartBar();
+    const isAddon = ordersSent>0;
+    ordersSent++;
+    const drinksJustSent = sent.filter(c=>c.drink);
+    if(drinksJustSent.length) lastDrinks = drinksJustSent.map(c=>({itemId:c.itemId,name:c.name,qty:c.qty,unit:c.unit,sels:c.sels,note:"",drink:true}));
+    saveState();
     let summary = sent.map(c=>c.qty+"× "+esc(c.name)).join("<br>");
-    body.innerHTML='<div class="confirm"><div class="big">✅</div><h3>Order sent — Table '+esc(tableNum)+'</h3>'
+    let extra='';
+    if(lastDrinks.length) extra+='<button class="primary" style="margin-bottom:10px;" onclick="anotherRound()">🍹 Another round of drinks</button>';
+    extra+='<button class="primary" style="margin-bottom:10px;background:#fff;color:var(--red);border:2px solid var(--red);" onclick="jumpToSection(\'Appetizers\')">🍤 Add an appetizer</button>';
+    body.innerHTML='<div class="confirm"><div class="big">✅</div><h3>'+(isAddon?'Add-on sent':'Order sent')+' — Table '+esc(tableNum)+'</h3>'
       +'<p>Your server has your order:</p><p style="color:var(--ink);font-weight:600;">'+summary+'</p>'
-      +'<p>They\'ll swing by to confirm and grab your drink order. Sit tight!</p>'
-      +'<button class="primary" onclick="closeSheets()">Back to menu</button></div>';
+      +(isAddon?'':'<p>They\'ll swing by to confirm and grab your drink order. Sit tight!</p>')
+      +'<p style="margin-top:4px;">Need anything else? It goes straight to your server as an add-on.</p>'
+      +extra
+      +'<button class="primary" style="background:none;color:var(--muted);box-shadow:none;" onclick="closeSheets()">Back to menu</button></div>';
   }catch(e){
     body.innerHTML='<div class="confirm"><div class="big">📣</div><h3>Hmm — that didn\'t go through</h3>'
       +'<p>No worries: please flag down your server, or tap below to try again.</p>'
       +'<button class="primary" onclick="openCart()">Try again</button></div>';
+  }
+}
+
+/* ================= ROUND 2 HELPERS ================= */
+function anotherRound(){
+  lastDrinks.forEach(d=>{
+    cart.push({uid:uidSeq++, itemId:d.itemId, name:d.name, qty:d.qty, unit:d.unit,
+      sels:(d.sels||[]).slice(), note:"", drink:true});
+  });
+  renderMenu(); renderCartBar(); openCart();
+}
+function jumpToSection(name){
+  closeSheets();
+  const si = MENU.findIndex(s=>s.sec===name);
+  if(si>=0){
+    const el=document.getElementById("sec"+si);
+    if(el) setTimeout(()=>el.scrollIntoView({behavior:"smooth"}),150);
   }
 }
 
