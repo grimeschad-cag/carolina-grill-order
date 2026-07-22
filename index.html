@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Carolina Grill — Order at Your Table</title>
+<meta name="theme-color" content="#7f1d1d">
+<style>
+  :root{
+    --red:#7f1d1d; --red-dark:#611515; --cream:#faf6ee; --card:#ffffff;
+    --ink:#2b2320; --muted:#8a7f77; --line:#eadfd3; --green:#2f6b3a; --gold:#c9a227;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0; padding:0; background:var(--cream); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  body{padding-bottom:92px;}
+
+  /* ---------- header ---------- */
+  header{background:var(--red); color:#fff; padding:18px 16px 14px; text-align:center;
+    background-image:radial-gradient(circle at 20% -30%, rgba(255,255,255,.12), transparent 60%);}
+  .brand{font-family:Georgia,"Times New Roman",serif; font-size:26px; letter-spacing:.5px; font-weight:700;}
+  .brand small{display:block; font-family:inherit; font-size:12px; font-weight:400; letter-spacing:2.5px;
+    text-transform:uppercase; opacity:.85; margin-top:3px;}
+  .tablebadge{display:inline-block; margin-top:10px; background:#fff; color:var(--red);
+    border-radius:999px; padding:5px 16px; font-weight:700; font-size:14px;}
+  .tablebadge span{cursor:pointer; text-decoration:underline; text-underline-offset:2px;}
+
+  /* ---------- section nav ---------- */
+  nav{position:sticky; top:0; z-index:30; background:var(--cream); border-bottom:1px solid var(--line);
+    display:flex; overflow-x:auto; gap:8px; padding:10px 12px; scrollbar-width:none;}
+  nav::-webkit-scrollbar{display:none;}
+  nav button{flex:0 0 auto; border:1px solid var(--line); background:#fff; color:var(--ink);
+    border-radius:999px; padding:7px 14px; font-size:13px; font-weight:600; cursor:pointer;}
+  nav button.active{background:var(--red); border-color:var(--red); color:#fff;}
+
+  /* ---------- menu ---------- */
+  main{max-width:640px; margin:0 auto; padding:4px 14px 20px;}
+  h2.sec{font-family:Georgia,serif; font-size:20px; color:var(--red); margin:26px 2px 4px;
+    padding-top:8px; scroll-margin-top:64px;}
+  .secnote{font-size:12.5px; color:var(--muted); margin:0 2px 10px;}
+  .item{background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:13px 14px; margin-bottom:10px; display:flex; gap:10px; align-items:flex-start; cursor:pointer;
+    box-shadow:0 1px 2px rgba(60,40,20,.05);}
+  .item:active{transform:scale(.995);}
+  .item .info{flex:1; min-width:0;}
+  .item .name{font-weight:700; font-size:15px;}
+  .item .desc{font-size:12.5px; color:var(--muted); margin-top:3px; line-height:1.45;}
+  .item .price{font-weight:700; font-size:14px; color:var(--green); white-space:nowrap;}
+  .item .addbtn{border:none; background:var(--red); color:#fff; width:30px; height:30px; border-radius:999px;
+    font-size:20px; line-height:1; cursor:pointer; flex:0 0 auto; margin-top:2px;}
+  .qtytag{display:inline-block; background:var(--gold); color:#3a2c00; font-size:11px; font-weight:800;
+    border-radius:999px; padding:2px 8px; margin-left:6px; vertical-align:2px;}
+
+  /* ---------- bottom cart bar ---------- */
+  #cartbar{position:fixed; left:0; right:0; bottom:0; z-index:40; padding:12px 14px calc(12px + env(safe-area-inset-bottom));
+    background:linear-gradient(transparent, var(--cream) 30%);}
+  #cartbar button{width:100%; max-width:640px; margin:0 auto; display:flex; justify-content:space-between; align-items:center;
+    background:var(--red); color:#fff; border:none; border-radius:14px; padding:15px 18px; font-size:16px; font-weight:700;
+    cursor:pointer; box-shadow:0 6px 18px rgba(127,29,29,.35);}
+  #cartbar .count{background:#fff; color:var(--red); border-radius:999px; padding:2px 10px; font-size:14px; margin-right:8px;}
+
+  /* ---------- sheets / overlays ---------- */
+  .overlay{position:fixed; inset:0; background:rgba(30,20,15,.45); z-index:50; display:none;}
+  .overlay.open{display:block;}
+  .sheet{position:fixed; left:0; right:0; bottom:0; z-index:60; background:#fff; border-radius:20px 20px 0 0;
+    max-height:88vh; overflow-y:auto; transform:translateY(105%); transition:transform .22s ease; padding:18px 18px 26px;}
+  .sheet.open{transform:translateY(0);}
+  .sheet .grip{width:42px; height:4px; border-radius:4px; background:#ddd; margin:0 auto 14px;}
+  .sheet h3{font-family:Georgia,serif; font-size:20px; margin:0 0 2px; color:var(--ink); padding-right:34px;}
+  .sheet .sdesc{font-size:13px; color:var(--muted); margin:0 0 6px; line-height:1.5;}
+  .sheet .sprice{font-weight:800; color:var(--green); font-size:16px; margin-bottom:10px;}
+  .closex{position:absolute; top:14px; right:14px; width:30px; height:30px; border-radius:999px; border:none;
+    background:#f1e9de; color:#7a6a5c; font-size:15px; cursor:pointer;}
+  .optgroup{border-top:1px solid var(--line); padding:12px 0 4px; margin-top:6px;}
+  .optgroup .glabel{font-weight:800; font-size:13.5px; margin-bottom:2px;}
+  .optgroup .greq{font-size:11px; font-weight:700; color:#fff; background:var(--red); border-radius:6px; padding:2px 7px; margin-left:6px; vertical-align:1px;}
+  .optgroup .ghint{font-size:11.5px; color:var(--muted); margin-bottom:6px;}
+  .choice{display:flex; align-items:center; gap:10px; padding:9px 2px; font-size:14.5px; cursor:pointer;}
+  .choice input{width:19px; height:19px; accent-color:var(--red); flex:0 0 auto;}
+  .choice .delta{margin-left:auto; font-size:13px; color:var(--muted); font-weight:600;}
+  textarea{width:100%; border:1px solid var(--line); border-radius:10px; padding:10px; font-size:14px;
+    font-family:inherit; resize:none; background:#fffdf9;}
+  .qtyrow{display:flex; align-items:center; justify-content:center; gap:18px; margin:14px 0 12px;}
+  .qtyrow button{width:40px; height:40px; border-radius:999px; border:1.5px solid var(--line); background:#fff;
+    font-size:20px; cursor:pointer; color:var(--red); font-weight:700;}
+  .qtyrow .q{font-size:19px; font-weight:800; min-width:28px; text-align:center;}
+  .primary{width:100%; background:var(--red); color:#fff; border:none; border-radius:13px; padding:15px;
+    font-size:16px; font-weight:800; cursor:pointer;}
+  .primary:disabled{opacity:.45;}
+  .warn{color:#b3261e; font-size:12.5px; font-weight:700; margin:8px 0 6px; display:none;}
+
+  /* ---------- cart sheet ---------- */
+  .cline{display:flex; gap:10px; border-bottom:1px solid var(--line); padding:12px 0; align-items:flex-start;}
+  .cline .cinfo{flex:1; min-width:0;}
+  .cline .cname{font-weight:700; font-size:14.5px;}
+  .cline .csel{font-size:12px; color:var(--muted); margin-top:2px; line-height:1.5;}
+  .cline .cprice{font-weight:700; font-size:14px; white-space:nowrap;}
+  .cqty{display:flex; align-items:center; gap:8px; margin-top:6px;}
+  .cqty button{width:26px; height:26px; border-radius:999px; border:1.5px solid var(--line); background:#fff;
+    color:var(--red); font-weight:700; font-size:15px; cursor:pointer; line-height:1;}
+  .cqty span{font-weight:800; font-size:14px; min-width:18px; text-align:center;}
+  .totrow{display:flex; justify-content:space-between; font-size:15px; padding:6px 0;}
+  .totrow.grand{font-size:18px; font-weight:800; border-top:2px solid var(--ink); padding-top:10px; margin-top:4px;}
+  .finenote{font-size:12px; color:var(--muted); text-align:center; margin:10px 0 14px; line-height:1.5;}
+  input[type=text]{width:100%; border:1px solid var(--line); border-radius:10px; padding:12px; font-size:15px;
+    font-family:inherit; background:#fffdf9; margin-bottom:10px;}
+  label.flabel{font-size:12.5px; font-weight:700; color:var(--muted); display:block; margin:10px 0 4px;}
+
+  /* ---------- confirmation ---------- */
+  .confirm{text-align:center; padding:30px 10px 10px;}
+  .confirm .big{font-size:54px;}
+  .confirm h3{font-family:Georgia,serif; font-size:22px; margin:8px 0 6px;}
+  .confirm p{font-size:14px; color:var(--muted); line-height:1.6; margin:0 0 18px;}
+  .spinner{width:34px; height:34px; border:4px solid var(--line); border-top-color:var(--red);
+    border-radius:50%; margin:20px auto; animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .empty{ text-align:center; color:var(--muted); padding:34px 10px; font-size:14.5px;}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Carolina Grill<small>New Bern, NC &bull; Order From Your Table</small></div>
+  <div class="tablebadge" id="tablebadge"></div>
+</header>
+
+<nav id="nav"></nav>
+<main id="menu"></main>
+
+<div id="cartbar" style="display:none;">
+  <button onclick="openCart()">
+    <span><span class="count" id="cbCount">0</span> View order</span>
+    <span id="cbTotal">$0.00</span>
+  </button>
+</div>
+
+<div class="overlay" id="overlay" onclick="closeSheets()"></div>
+
+<!-- item sheet -->
+<div class="sheet" id="itemSheet" style="position:fixed;">
+  <div class="grip"></div>
+  <button class="closex" onclick="closeSheets()">✕</button>
+  <div id="itemSheetBody"></div>
+</div>
+
+<!-- cart sheet -->
+<div class="sheet" id="cartSheet">
+  <div class="grip"></div>
+  <button class="closex" onclick="closeSheets()">✕</button>
+  <div id="cartSheetBody"></div>
+</div>
+
+<script>
+/* ================= CONFIG — edit these ================= */
+const CONFIG = {
+  restaurantName: "Carolina Grill",
+  // Orders are emailed via FormSubmit (free). This code is the activated,
+  // private endpoint for grimeschad@gmail.com — it keeps the raw email
+  // address out of the page source. To send orders to a DIFFERENT address,
+  // replace the code below with the new email address (e.g. "orders@x.com"),
+  // send one test order, and click the one-time Activate link FormSubmit
+  // emails to that address.
+  orderCode: "fee0509013f6fea312babeae61bddf2f",
+  endpoint: function(){ return "https://formsubmit.co/ajax/" + this.orderCode; }
+};
+
+/* ================= MENU DATA ================= */
+const SIDES = ["French Fries","Coleslaw","Fried Okra","Potato Salad","Mac & Cheese","Green Beans","Mashed Potatoes","Steamed Vegetables","Steamed Broccoli","White Rice","Applesauce","Baked Potato","Chips"];
+const DRESSINGS = [{n:"House Ranch"},{n:"Honey Mustard"},{n:"Thousand Island"},{n:"French"},{n:"Balsamic"},{n:"Sesame Asian"},{n:"Italian"},{n:"Oil & Vinegar"},{n:"Blue Cheese",d:0.50}];
+const SEASONINGS = ["Old Bay","Cajun","Lemon Pepper"];
+const TEMPS = ["Rare","Medium Rare","Medium","Medium Well","Well Done"];
+
+function sidePick(count){
+  return { label: count===1 ? "Choose your side" : "Choose "+count+" sides", type:"check",
+    min:count, max:count, choices: SIDES.map(s=>({n:s})) };
+}
+function radio(label, arr, hint){
+  return { label:label, type:"radio", min:1, hint:hint, choices: arr.map(c=> typeof c==="string" ? {n:c} : c) };
+}
+
+const MENU = [
+{ sec:"Appetizers", items:[
+  {name:"Carolina Chips", price:4.99, desc:"Thin-sliced, fried potato chips served with house ranch."},
+  {name:"Bacon & Cheese Waffle Fries", price:9.99, desc:"Your favorite bacon and cheese fries.",
+    opts:[radio("Size",[{n:"Side – $9.99"},{n:"Basket – $12.99",d:3.00}])]},
+  {name:"Carolina Fried Mushrooms", price:8.99, desc:"Lightly breaded button mushrooms fried golden brown.",
+    opts:[radio("Dipping sauce",["Ranch","Blue Cheese","Horseradish"])]},
+  {name:"Carolina Chicken Wings", price:7.99, desc:"Tossed in your favorite sauce.",
+    opts:[radio("How many?",[{n:"6 wings – $7.99"},{n:"12 wings – $13.99",d:6.00},{n:"24 wings – $23.99",d:16.00}]),
+          radio("Sauce",["Original","Caribbean Jerk","Atomic","Sesame Asian","BBQ"])]},
+  {name:"Carolina Fried Mozzarella", price:8.99, desc:"A bold cheesy taste, served with marinara sauce."},
+  {name:"Carolina Fried Pickles", price:7.99, desc:"Thin sliced pickle chips in house breading, with ranch."}
+]},
+{ sec:"Soups & Salads", items:[
+  {name:"House Garden Salad", price:4.99, desc:"Mixed greens, tomatoes, cucumbers, red onions, cheddar jack cheese.",
+    opts:[radio("Dressing",DRESSINGS)]},
+  {name:"Chicken Salad (entrée)", price:12.99, desc:"Garden salad topped with your choice of chicken.",
+    opts:[radio("Chicken",["Grilled","Fried"]),radio("Dressing",DRESSINGS)]},
+  {name:"Shrimp Salad", price:14.99, desc:"Garden salad topped with fried or sautéed shrimp.",
+    opts:[radio("Shrimp",["Fried","Sautéed – Old Bay","Sautéed – Cajun","Sautéed – Lemon Pepper","Sautéed – Salt & Pepper"]),radio("Dressing",DRESSINGS)]},
+  {name:"Chef Salad", price:13.99, desc:"Mixed greens, tomatoes, cucumbers, ham, turkey, cheddar-jack, red onions, bacon bits.",
+    opts:[radio("Dressing",DRESSINGS)]},
+  {name:"Bowl of Vegetable Soup", price:4.99},
+  {name:"Bowl of Chili", price:5.99},
+  {name:"Vegetable Soup & Salad", price:9.49, opts:[radio("Dressing",DRESSINGS)]},
+  {name:"Chili & Salad", price:9.99, opts:[radio("Dressing",DRESSINGS)]},
+  {name:"Half Sandwich & Soup or Salad", price:9.99, desc:"Turkey or ham with lettuce, tomato, mayo & American cheese.",
+    opts:[radio("Sandwich",["Turkey","Ham"]),radio("Pair it with",["Vegetable Soup","Chili","Garden Salad"])]}
+]},
+{ sec:"Burgers, Sandwiches & Wraps", note:"Served with one side and a pickle.", items:[
+  {name:"Bacon Cheddar Burger", price:15.99, desc:"Three slices of bacon, cheddar, lettuce, tomato, mayo, red onion.",
+    opts:[sidePick(1)]},
+  {name:"Parkway Burger", price:13.99, desc:"Mustard, chili, onions, and American cheese.", opts:[sidePick(1)]},
+  {name:"Build Your Own Burger", price:14.99, desc:"Pick your cheese and toppings.",
+    opts:[radio("Cheese",["American","Swiss","Provolone","Cheddar","No cheese"]),
+          {label:"Toppings", type:"check", min:0, choices:["Lettuce","Tomato","Red Onions","Pickles","Mustard","Ketchup","Mayo","Chili"].map(n=>({n:n}))},
+          sidePick(1)]},
+  {name:"Shrimp Burger", price:12.99, desc:"Fried shrimp on a bed of coleslaw, cocktail sauce on the side.", opts:[sidePick(1)]},
+  {name:"Chicken Salad Sandwich", price:12.99, desc:"Fresh in-house chicken salad with lettuce and tomato.",
+    opts:[radio("Bread",["White","Rye"]),sidePick(1)]},
+  {name:"Club Sandwich", price:13.99, desc:"Turkey, ham, bacon, lettuce, tomato, mayo, American cheese.",
+    opts:[radio("Bread",["White","Rye"]),sidePick(1)]},
+  {name:"Reuben", price:13.99, desc:"Corned beef, swiss, sauerkraut, thousand island, spicy mustard on rye toast.", opts:[sidePick(1)]},
+  {name:"Turkey Stack", price:13.99, desc:"Turkey, bacon, swiss, lettuce, tomato, mayo on a croissant.", opts:[sidePick(1)]},
+  {name:"Ham Melt", price:13.99, desc:"Ham, swiss, lettuce, tomato, spicy mustard on a croissant.", opts:[sidePick(1)]},
+  {name:"Flounder Sandwich", price:12.99, desc:"Skinless fried flounder and slaw on a bun, tartar on the side.", opts:[sidePick(1)]},
+  {name:"Caribbean Chicken Wrap", price:13.99, desc:"Chicken, lettuce, mayo, Caribbean jerk, cheddar jack in a flour tortilla.",
+    opts:[radio("Chicken",["Grilled","Fried"]),sidePick(1)]},
+  {name:"Shrimp Wrap", price:13.99, desc:"Fried shrimp, lettuce, ranch, cheddar jack cheese.",
+    opts:[radio("Sauce",["Original","Caribbean Jerk","Atomic","BBQ"]),sidePick(1)]}
+]},
+{ sec:"House Favorites", note:"Served with two sides and a roll.", items:[
+  {name:"Pot Roast Dinner", price:15.99, desc:"Long-time customer favorite — will not disappoint.", opts:[sidePick(2)]},
+  {name:"Hamburger Steak Dinner", price:14.99, desc:"Lean ground hamburger cooked to temperature.",
+    opts:[radio("Temperature",TEMPS),
+          {label:"Add mushrooms & onions", type:"check", min:0, choices:[{n:"Yes, add mushrooms & onions",d:1.99}]},
+          sidePick(2)]},
+  {name:"Smothered Chicken Dinner", price:15.99, desc:"Grilled chicken breast with peppers, onions, mushrooms, melted swiss & cheddar.", opts:[sidePick(2)]},
+  {name:"Chicken Finger Dinner", price:13.99, desc:"Fried chicken strips cooked golden brown.",
+    opts:[radio("Dipping sauce",["Ranch","Honey Mustard","Original","Caribbean Jerk","Atomic","BBQ"]),sidePick(2)]},
+  {name:"Hot Hamburger Plate", price:13.99, desc:"White toast, fresh hamburger patty, potatoes, smothered in gravy.",
+    opts:[radio("Potatoes",["Mashed Potatoes","French Fries"]),radio("Gravy",["Brown","White"])]},
+  {name:"Fresh Chicken Salad Plate", price:13.99, desc:"Homemade white-meat chicken salad, served with crackers.", opts:[sidePick(2)]},
+  {name:"Country Fried Steak", price:15.99, desc:"Served over mashed potatoes, smothered in gravy.",
+    opts:[radio("Gravy",["White","Brown"]),sidePick(2)]},
+  {name:"Grilled Chicken Dinner", price:13.99, desc:"In-house cut grilled chicken breast.",
+    opts:[radio("Style",["Plain","Cajun","Lemon Pepper","BBQ"]),sidePick(2)]}
+]},
+{ sec:"Seafood Dinners", note:"Served with two sides and hushpuppies.", items:[
+  {name:"Fried Shrimp Dinner", price:14.99, opts:[sidePick(2)]},
+  {name:"Fried Oyster Dinner", price:18.99, opts:[sidePick(2)]},
+  {name:"Fried Flounder Dinner", price:16.99, opts:[sidePick(2)]},
+  {name:"Fried Scallop Dinner", price:21.99, opts:[sidePick(2)]},
+  {name:"Fried Seafood Combo", price:19.99, desc:"Pick your combo — no doubling up. Scallop combos +$2.",
+    opts:[radio("Combo size",[{n:"Pick 2 – $19.99"},{n:"Pick 3 – $24.99",d:5.00},{n:"All 4 – $28.99",d:9.00}]),
+          {label:"Your picks", type:"check", min:2, hint:"Choose the items for your combo (no doubling up).",
+           choices:[{n:"Shrimp"},{n:"Oysters"},{n:"Flounder"},{n:"Scallops",d:2.00}]},
+          sidePick(2)]},
+  {name:"Shrimp & Shrimp", price:16.99, desc:"Fried shrimp plus sautéed shrimp.",
+    opts:[radio("Sautéed seasoning",SEASONINGS),sidePick(2)]},
+  {name:"Sautéed Shrimp Dinner", price:14.99, opts:[radio("Seasoning",SEASONINGS),sidePick(2)]},
+  {name:"Sautéed Oyster Dinner", price:18.99, opts:[radio("Seasoning",SEASONINGS),sidePick(2)]},
+  {name:"Sautéed Scallop Dinner", price:21.99, opts:[radio("Seasoning",SEASONINGS),sidePick(2)]},
+  {name:"Sautéed Seafood Combo", price:19.99, desc:"Pick your combo — no doubling up. Scallop combos +$2.",
+    opts:[radio("Combo size",[{n:"Pick 2 – $19.99"},{n:"Pick 3 – $28.99",d:9.00}]),
+          {label:"Your picks", type:"check", min:2, hint:"Choose the items for your combo (no doubling up).",
+           choices:[{n:"Shrimp"},{n:"Oysters"},{n:"Scallops",d:2.00}]},
+          radio("Seasoning",SEASONINGS),sidePick(2)]},
+  {name:"Grilled Red Snapper", price:18.99,
+    opts:[radio("Seasoning",["Old Bay","Cajun","Lemon Pepper","Salt, Pepper & Garlic"]),sidePick(2)]},
+  {name:"Grilled Salmon", price:18.99, desc:"Cooked to temperature.",
+    opts:[radio("Seasoning",SEASONINGS),sidePick(2)]}
+]},
+{ sec:"Seafood Baskets", note:"Served with one side and hushpuppies.", items:[
+  {name:"Fried Shrimp Basket", price:12.99, opts:[sidePick(1)]},
+  {name:"Fried Flounder Basket", price:15.99, opts:[sidePick(1)]},
+  {name:"Fried Oyster Basket", price:15.99, opts:[sidePick(1)]}
+]},
+{ sec:"Steaks & Ribs", note:"Grilled to order, served with two sides.", items:[
+  {name:"Ribeye Steak", price:26.99,
+    opts:[radio("Size",[{n:"8 oz – $26.99"},{n:"12 oz – $31.99",d:5.00}]),radio("Temperature",TEMPS),sidePick(2)]},
+  {name:"BBQ Pork Ribs", price:16.99, desc:"Slow baked, then grilled to fall off the bone.",
+    opts:[radio("Portion",[{n:"1/2 Rack – $16.99"},{n:"Full Rack – $20.99",d:4.00}]),sidePick(2)]},
+  {name:"Ribeye & Shrimp", price:29.99, desc:"8 oz ribeye with your choice of shrimp.",
+    opts:[radio("Temperature",TEMPS),radio("Shrimp",["Fried","Sautéed – Old Bay","Sautéed – Cajun","Sautéed – Lemon Pepper"]),sidePick(2)]},
+  {name:"Ribeye & Ribs", price:31.99, desc:"8 oz ribeye and a 1/2 rack of BBQ pork ribs.",
+    opts:[radio("Temperature",TEMPS),sidePick(2)]}
+]},
+{ sec:"Pasta", note:"Served with garlic bread.", items:[
+  {name:"Chicken & Broccoli Alfredo", price:14.99},
+  {name:"Shrimp & Broccoli Alfredo", price:15.99}
+]},
+{ sec:"Kids Menu", note:"Served with one side.", items:[
+  {name:"Kids Spaghetti with Marinara", price:7.99, opts:[sidePick(1)]},
+  {name:"Kids Buttered Noodles", price:7.99, opts:[sidePick(1)]},
+  {name:"Kids Chicken Tenders", price:7.99, opts:[sidePick(1)]},
+  {name:"Kids Fried Shrimp", price:7.99, opts:[sidePick(1)]},
+  {name:"Kids Grilled Cheese", price:7.99, opts:[sidePick(1)]},
+  {name:"Kids Mac & Cheese", price:7.99, opts:[sidePick(1)]}
+]},
+{ sec:"Beverages", note:"Drinks are added to your check at the table.", items:
+  ["Pepsi","Diet Pepsi","Mountain Dew","Dr. Pepper","Root Beer","Starry","Orange Sunkist","Tropicana Lemonade","Sweet Tea","Unsweet Tea","Coffee","Hot Tea"]
+  .map(n=>({name:n, price:null}))
+}
+];
+
+/* ================= STATE ================= */
+let cart = [];        // {uid, name, qty, unit, sels:[], note}
+let uidSeq = 1;
+let currentItem = null;
+
+/* table number from QR url (?table=7) */
+function getTable(){
+  const p = new URLSearchParams(location.search).get("table");
+  return p ? String(p).slice(0,20) : null;
+}
+let tableNum = getTable();
+
+function renderTableBadge(){
+  const el = document.getElementById("tablebadge");
+  el.innerHTML = tableNum
+    ? "Table " + esc(tableNum) + ' &nbsp;<span onclick="askTable()">change</span>'
+    : '<span onclick="askTable()">Tap to enter your table number</span>';
+}
+function askTable(){
+  const t = prompt("What table number are you sitting at? (It's on the sign or your QR card)");
+  if(t && t.trim()){ tableNum = t.trim().slice(0,20); renderTableBadge(); }
+}
+
+function esc(s){ const d=document.createElement("div"); d.textContent=s==null?"":String(s); return d.innerHTML; }
+function money(n){ return "$"+n.toFixed(2); }
+
+/* ================= RENDER MENU ================= */
+function renderMenu(){
+  const nav = document.getElementById("nav");
+  const main = document.getElementById("menu");
+  nav.innerHTML=""; main.innerHTML="";
+  MENU.forEach((sec,si)=>{
+    const b=document.createElement("button");
+    b.textContent=sec.sec;
+    b.onclick=()=>{ document.getElementById("sec"+si).scrollIntoView({behavior:"smooth"});
+      nav.querySelectorAll("button").forEach(x=>x.classList.remove("active")); b.classList.add("active"); };
+    nav.appendChild(b);
+    const h=document.createElement("h2"); h.className="sec"; h.id="sec"+si; h.textContent=sec.sec; main.appendChild(h);
+    if(sec.note){ const p=document.createElement("p"); p.className="secnote"; p.textContent=sec.note; main.appendChild(p); }
+    sec.items.forEach((it,ii)=>{
+      it._id = si+"-"+ii;
+      const inCart = cart.filter(c=>c.itemId===it._id).reduce((a,c)=>a+c.qty,0);
+      const card=document.createElement("div"); card.className="item";
+      card.innerHTML =
+        '<div class="info"><div class="name">'+esc(it.name)+(inCart?'<span class="qtytag">'+inCart+' in order</span>':'')+'</div>'
+        +(it.desc?'<div class="desc">'+esc(it.desc)+'</div>':'')+'</div>'
+        +'<div style="text-align:right;"><div class="price">'+(it.price==null?"—":money(it.price)+(it.opts&&it.opts.some(g=>g.choices.some(c=>c.d))?"+":""))+'</div></div>'
+        +'<button class="addbtn" aria-label="Add">+</button>';
+      card.onclick=()=>openItem(it);
+      main.appendChild(card);
+    });
+  });
+}
+
+/* ================= ITEM SHEET ================= */
+function openItem(it){
+  currentItem = it;
+  const body=document.getElementById("itemSheetBody");
+  let h='<h3>'+esc(it.name)+'</h3>';
+  if(it.desc) h+='<p class="sdesc">'+esc(it.desc)+'</p>';
+  h+='<div class="sprice" id="sheetPrice">'+(it.price==null?"Priced at the table":money(it.price))+'</div>';
+  (it.opts||[]).forEach((g,gi)=>{
+    h+='<div class="optgroup"><div class="glabel">'+esc(g.label)
+      +(g.min?'<span class="greq">required</span>':'')+'</div>';
+    if(g.hint) h+='<div class="ghint">'+esc(g.hint)+'</div>';
+    g.choices.forEach((c,ci)=>{
+      const t = g.type==="radio"?"radio":"checkbox";
+      h+='<label class="choice"><input type="'+t+'" name="g'+gi+'" value="'+ci+'" onchange="recalcSheet()">'
+        +esc(c.n)+(c.d?'<span class="delta">+'+money(c.d)+'</span>':'')+'</label>';
+    });
+    h+='</div>';
+  });
+  h+='<div class="optgroup"><div class="glabel">Anything else?</div>'
+    +'<textarea id="itemNote" rows="2" placeholder="e.g. no onions, extra ranch, allergy info…"></textarea></div>';
+  h+='<div class="qtyrow"><button onclick="bumpQty(-1)">−</button><span class="q" id="sheetQty">1</span><button onclick="bumpQty(1)">+</button></div>';
+  h+='<div class="warn" id="sheetWarn"></div>';
+  h+='<button class="primary" id="addBtn" onclick="addToCart()">Add to order</button>';
+  body.innerHTML=h;
+  body.dataset.qty="1";
+  recalcSheet();
+  openSheet("itemSheet");
+}
+function bumpQty(d){
+  const body=document.getElementById("itemSheetBody");
+  let q=Math.max(1,Math.min(20,(parseInt(body.dataset.qty)||1)+d));
+  body.dataset.qty=q; document.getElementById("sheetQty").textContent=q;
+  recalcSheet();
+}
+function readSelections(){
+  const it=currentItem, sels=[], missing=[];
+  let unit = it.price||0;
+  (it.opts||[]).forEach((g,gi)=>{
+    const picked=[...document.querySelectorAll('#itemSheetBody input[name="g'+gi+'"]:checked')].map(i=>g.choices[parseInt(i.value)]);
+    picked.forEach(c=>{ if(c.d) unit+=c.d; });
+    if(g.min && picked.length<g.min) missing.push(g.label);
+    if(g.max && picked.length>g.max) missing.push(g.label+" (pick only "+g.max+")");
+    if(picked.length) sels.push(g.label+": "+picked.map(c=>c.n).join(", "));
+  });
+  return {sels:sels, unit:unit, missing:missing};
+}
+function recalcSheet(){
+  if(!currentItem) return;
+  const r=readSelections();
+  const q=parseInt(document.getElementById("itemSheetBody").dataset.qty)||1;
+  const priceEl=document.getElementById("sheetPrice");
+  if(currentItem.price!=null) priceEl.textContent=money(r.unit*q);
+}
+function addToCart(){
+  const r=readSelections();
+  const warn=document.getElementById("sheetWarn");
+  if(r.missing.length){
+    warn.style.display="block";
+    warn.textContent="Please check: "+r.missing.join(" · ");
+    return;
+  }
+  const q=parseInt(document.getElementById("itemSheetBody").dataset.qty)||1;
+  const note=(document.getElementById("itemNote").value||"").trim().slice(0,200);
+  cart.push({uid:uidSeq++, itemId:currentItem._id, name:currentItem.name,
+    qty:q, unit:currentItem.price==null?null:r.unit, sels:r.sels, note:note});
+  closeSheets(); renderMenu(); renderCartBar();
+}
+
+/* ================= CART ================= */
+function cartTotals(){
+  let n=0,t=0;
+  cart.forEach(c=>{ n+=c.qty; if(c.unit!=null) t+=c.unit*c.qty; });
+  return {n:n,t:t};
+}
+function renderCartBar(){
+  const tt=cartTotals();
+  document.getElementById("cartbar").style.display = tt.n? "block":"none";
+  document.getElementById("cbCount").textContent=tt.n;
+  document.getElementById("cbTotal").textContent=money(tt.t);
+}
+function openCart(){
+  const body=document.getElementById("cartSheetBody");
+  if(!cart.length){ body.innerHTML='<div class="empty">Your order is empty — tap any menu item to get started.</div>'; openSheet("cartSheet"); return; }
+  let h='<h3>Your order'+(tableNum? " — Table "+esc(tableNum):"")+'</h3>';
+  cart.forEach(c=>{
+    h+='<div class="cline"><div class="cinfo"><div class="cname">'+esc(c.name)+'</div>';
+    if(c.sels.length) h+='<div class="csel">'+c.sels.map(esc).join("<br>")+'</div>';
+    if(c.note) h+='<div class="csel">📝 '+esc(c.note)+'</div>';
+    h+='<div class="cqty"><button onclick="chgQty('+c.uid+',-1)">−</button><span>'+c.qty+'</span><button onclick="chgQty('+c.uid+',1)">+</button></div>';
+    h+='</div><div class="cprice">'+(c.unit==null?"—":money(c.unit*c.qty))+'</div></div>';
+  });
+  const tt=cartTotals();
+  h+='<div style="padding-top:10px;"><div class="totrow grand"><span>Total</span><span>'+money(tt.t)+'</span></div></div>';
+  h+='<div class="finenote">Tax added at the register. Drinks priced at the table.<br>You\'ll pay your server as usual — nothing is charged here.</div>';
+  h+='<label class="flabel">Your first name (so your server knows who ordered)</label>'
+    +'<input type="text" id="custName" maxlength="40" placeholder="e.g. Sarah">';
+  h+='<button class="primary" onclick="sendOrder()" id="sendBtn">Send order to my server</button>';
+  h+='<div class="warn" id="cartWarn"></div>';
+  body.innerHTML=h;
+  openSheet("cartSheet");
+}
+function chgQty(uid,d){
+  const c=cart.find(x=>x.uid===uid); if(!c) return;
+  c.qty+=d;
+  if(c.qty<=0) cart=cart.filter(x=>x.uid!==uid);
+  renderMenu(); renderCartBar(); openCart();
+}
+
+/* ================= SEND ================= */
+function buildOrderText(name){
+  const tt=cartTotals();
+  const lines=[];
+  lines.push("NEW TABLE ORDER — "+CONFIG.restaurantName);
+  lines.push("TABLE: "+(tableNum||"(not given)"));
+  lines.push("Name: "+(name||"(not given)"));
+  lines.push("Time: "+new Date().toLocaleTimeString([], {hour:"numeric", minute:"2-digit"}));
+  lines.push("--------------------------------");
+  cart.forEach(c=>{
+    lines.push(c.qty+" x "+c.name+(c.unit!=null? "  ("+money(c.unit*c.qty)+")":""));
+    c.sels.forEach(s=>lines.push("     - "+s));
+    if(c.note) lines.push("     - NOTE: "+c.note);
+  });
+  lines.push("--------------------------------");
+  lines.push("FOOD TOTAL: "+money(tt.t)+"  (plus tax & drinks)");
+  return lines.join("\n");
+}
+async function sendOrder(){
+  const warn=document.getElementById("cartWarn");
+  if(!tableNum){ askTable(); if(!tableNum){ warn.style.display="block"; warn.textContent="Please enter your table number so your server can find you."; return; } }
+  const name=(document.getElementById("custName").value||"").trim();
+  const text=buildOrderText(name);
+  const body=document.getElementById("cartSheetBody");
+  body.innerHTML='<div class="confirm"><div class="spinner"></div><h3>Sending your order…</h3><p>Hang tight, this takes just a second.</p></div>';
+  try{
+    const res=await fetch(CONFIG.endpoint(),{
+      method:"POST",
+      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      body:JSON.stringify({
+        _subject:"NEW ORDER - Table "+tableNum+" - "+CONFIG.restaurantName,
+        _template:"box",
+        _captcha:"false",
+        name:name||"Guest",
+        table:tableNum,
+        order:text
+      })
+    });
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const sent=[...cart];
+    cart=[]; renderMenu(); renderCartBar();
+    let summary = sent.map(c=>c.qty+"× "+esc(c.name)).join("<br>");
+    body.innerHTML='<div class="confirm"><div class="big">✅</div><h3>Order sent — Table '+esc(tableNum)+'</h3>'
+      +'<p>Your server has your order:</p><p style="color:var(--ink);font-weight:600;">'+summary+'</p>'
+      +'<p>They\'ll swing by to confirm and grab your drink order. Sit tight!</p>'
+      +'<button class="primary" onclick="closeSheets()">Back to menu</button></div>';
+  }catch(e){
+    body.innerHTML='<div class="confirm"><div class="big">📣</div><h3>Hmm — that didn\'t go through</h3>'
+      +'<p>No worries: please flag down your server, or tap below to try again.</p>'
+      +'<button class="primary" onclick="openCart()">Try again</button></div>';
+  }
+}
+
+/* ================= SHEET PLUMBING ================= */
+function openSheet(id){
+  document.getElementById("overlay").classList.add("open");
+  document.getElementById("itemSheet").classList.remove("open");
+  document.getElementById("cartSheet").classList.remove("open");
+  document.getElementById(id).classList.add("open");
+}
+function closeSheets(){
+  document.getElementById("overlay").classList.remove("open");
+  document.getElementById("itemSheet").classList.remove("open");
+  document.getElementById("cartSheet").classList.remove("open");
+}
+
+renderTableBadge();
+renderMenu();
+renderCartBar();
+</script>
+</body>
+</html>
